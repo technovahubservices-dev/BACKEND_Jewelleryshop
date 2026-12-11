@@ -101,10 +101,8 @@ const getDriveMedia = async (req, res, next) => {
 
     // Public product images may not have an authenticated user.
     if (!adminUserId) {
-      const GoogleDriveConnection = require('../models/GoogleDriveConnection');
-
-      const firstConnection = await GoogleDriveConnection.findOne({})
-        .sort({ createdAt: -1 });
+      const { findSavedGoogleDriveConnection } = require('../utils/googleDriveStorage');
+      const firstConnection = await findSavedGoogleDriveConnection();
 
       if (firstConnection) {
         adminUserId = firstConnection.user;

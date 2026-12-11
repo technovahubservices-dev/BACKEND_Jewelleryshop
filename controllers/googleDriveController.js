@@ -11,6 +11,7 @@ const {
   sanitizeReason,
 } = require('../utils/googleDriveOAuth');
 const { encryptValue, decryptValue } = require('../utils/googleDriveCrypto');
+const { findSavedGoogleDriveConnection } = require('../utils/googleDriveStorage');
 
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const GOOGLE_REVOKE_ENDPOINT = 'https://oauth2.googleapis.com/revoke';
@@ -260,9 +261,7 @@ const handleGoogleDriveCallback = asyncHandler(async (req, res) => {
 });
 
 const getGoogleDriveStatus = asyncHandler(async (req, res) => {
-  const connection = await GoogleDriveConnection.findOne({
-    user: req.user._id,
-  });
+  const connection = await findSavedGoogleDriveConnection(req.user._id);
 
   /*
    * No saved connection or no refresh token means disconnected.

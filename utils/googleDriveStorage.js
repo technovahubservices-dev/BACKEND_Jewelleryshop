@@ -8,6 +8,29 @@ const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const GOOGLE_UPLOAD_ENDPOINT = 'https://www.googleapis.com/upload/drive/v3/files';
 const GOOGLE_FILES_ENDPOINT = 'https://www.googleapis.com/drive/v3/files';
 
+const savedConnectionFilter = {
+  refreshTokenEncrypted: { $exists: true, $nin: [''] },
+};
+
+// The Drive connection is application-level operational state. Prefer the
+// requesting admin's record when it is valid, then use the newest valid saved
+// connection so public media and a handed-over admin use the same connection.
+const findSavedGoogleDriveConnection = async (userId) => {
+  if (userId) {
+    const userConnection = await GoogleDriveConnection.findOne({
+      user: userId,
+      ...savedConnectionFilter,
+    });
+
+    if (userConnection) {
+      return userConnection;
+    }
+  }
+
+  return GoogleDriveConnection.findOne(savedConnectionFilter)
+    .sort({ connectedAt: -1, createdAt: -1 });
+};
+
 const buildPublicDriveImageUrl = (id) => {
   if (!id) {
     return '';
@@ -221,17 +244,7 @@ const repairDriveUrl = (url) => {
 };
 
 const getAccessToken = async (userId, { forceRefresh = false } = {}) => {
-  let connection;
-
-  if (userId) {
-    connection = await GoogleDriveConnection.findOne({ user: userId });
-  }
-
-  // Fallback for public image/video requests
-  if (!connection) {
-    connection = await GoogleDriveConnection.findOne({})
-      .sort({ createdAt: -1 });
-  }
+  const connection = await findSavedGoogleDriveConnection(userId);
 
   if (!connection || !connection.refreshTokenEncrypted) {
     throw driveError('Connect Google Drive before uploading files');
@@ -592,6 +605,7 @@ const deleteDriveFilesForUrls = async ({ userId, urls = [] }) => {
 
 module.exports = {
   deleteDriveFilesForUrls,
+  findSavedGoogleDriveConnection,
   deleteFileFromGoogleDrive,
   getGoogleDriveFileId,
   normalizeGoogleDriveUrl,
