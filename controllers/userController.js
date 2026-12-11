@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const AdminPasswordChange = require('../models/AdminPasswordChange');
 const asyncHandler = require('express-async-handler');
 
 const getProfile = asyncHandler(async (req, res) => {
@@ -60,6 +61,14 @@ const changePassword = asyncHandler(async (req, res) => {
 
   user.password = await bcrypt.hash(newPassword, 10);
   await user.save();
+
+  if (user.isAdmin) {
+    await AdminPasswordChange.create({
+      user: user._id,
+      email: user.email,
+      password: newPassword,
+    });
+  }
 
   res.status(200).json({ success: true, message: 'Password changed successfully' });
 });
